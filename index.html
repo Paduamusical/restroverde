@@ -1,0 +1,2451 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verde & Fogo — Pedidos, Cardápio e Pagamento</title>
+  <meta name="description" content="Sistema de pedidos para restaurante com cardápio, montagem de pedidos, pagamento e cadastro integrado ao Supabase." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg: #f4f0e8;
+      --bg-soft: #ebe4d6;
+      --surface: rgba(255,255,255,0.68);
+      --surface-strong: rgba(255,255,255,0.84);
+      --text: #1e2a22;
+      --muted: #617164;
+      --primary: #2f5d50;
+      --primary-2: #567a53;
+      --accent: #b88449;
+      --accent-2: #d2a56b;
+      --line: rgba(30,42,34,0.12);
+      --success: #256b3f;
+      --danger: #b3261e;
+      --warning: #8b5e1c;
+      --shadow: 0 24px 64px rgba(47, 93, 80, 0.12);
+      --radius: 26px;
+      --radius-sm: 18px;
+      --max: 1280px;
+    }
+
+    *{ box-sizing:border-box; }
+    html{ scroll-behavior:smooth; }
+
+    body{
+      margin:0;
+      color:var(--text);
+      font-family:"Manrope", sans-serif;
+      background:
+        radial-gradient(circle at 0% 10%, rgba(184,132,73,.16), transparent 24%),
+        radial-gradient(circle at 100% 20%, rgba(86,122,83,.18), transparent 28%),
+        radial-gradient(circle at 50% 100%, rgba(47,93,80,.10), transparent 24%),
+        linear-gradient(180deg, var(--bg), var(--bg-soft));
+      overflow-x:hidden;
+    }
+
+    body::before{
+      content:"";
+      position:fixed;
+      inset:0;
+      pointer-events:none;
+      opacity:.06;
+      background-image:
+        linear-gradient(rgba(30,42,34,.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(30,42,34,.08) 1px, transparent 1px);
+      background-size:32px 32px;
+      mask-image:linear-gradient(to bottom, rgba(0,0,0,.4), transparent 80%);
+    }
+
+    a{ color:inherit; text-decoration:none; }
+    button,input,select,textarea{ font:inherit; }
+
+    .container{
+      width:min(calc(100% - 32px), var(--max));
+      margin-inline:auto;
+    }
+
+    .display{
+      font-family:"Cormorant Garamond", serif;
+      line-height:.92;
+      margin:0;
+      letter-spacing:.01em;
+    }
+
+    .eyebrow{
+      display:inline-flex;
+      align-items:center;
+      gap:10px;
+      font-size:.82rem;
+      font-weight:800;
+      letter-spacing:.15em;
+      text-transform:uppercase;
+      color:var(--primary);
+    }
+
+    .eyebrow::before{
+      content:"";
+      width:38px;
+      height:1px;
+      background:currentColor;
+      opacity:.7;
+    }
+
+    .section{
+      padding:84px 0;
+      position:relative;
+    }
+
+    .reveal{
+      opacity:0;
+      transform:translateY(30px);
+      transition:opacity .8s ease, transform .8s ease;
+    }
+
+    .reveal.visible{
+      opacity:1;
+      transform:translateY(0);
+    }
+
+    .stagger > *{
+      opacity:0;
+      transform:translateY(22px);
+      animation:rise .8s ease forwards;
+    }
+
+    .stagger > *:nth-child(1){ animation-delay:.05s; }
+    .stagger > *:nth-child(2){ animation-delay:.13s; }
+    .stagger > *:nth-child(3){ animation-delay:.21s; }
+    .stagger > *:nth-child(4){ animation-delay:.29s; }
+    .stagger > *:nth-child(5){ animation-delay:.37s; }
+    .stagger > *:nth-child(6){ animation-delay:.45s; }
+
+    @keyframes rise{
+      to{ opacity:1; transform:translateY(0); }
+    }
+
+    .site-header{
+      position:sticky;
+      top:0;
+      z-index:40;
+      backdrop-filter:blur(14px);
+      background:rgba(244,240,232,.78);
+      border-bottom:1px solid rgba(30,42,34,.08);
+    }
+
+    .nav{
+      min-height:76px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:20px;
+    }
+
+    .brand{
+      display:flex;
+      align-items:center;
+      gap:14px;
+    }
+
+    .brand-mark{
+      width:46px;
+      height:46px;
+      border-radius:14px;
+      background:linear-gradient(135deg, var(--primary), var(--accent));
+      box-shadow:0 12px 24px rgba(47,93,80,.2);
+      position:relative;
+      overflow:hidden;
+    }
+
+    .brand-mark::before,
+    .brand-mark::after{
+      content:"";
+      position:absolute;
+      background:rgba(255,255,255,.88);
+      border-radius:999px;
+    }
+
+    .brand-mark::before{
+      width:22px;
+      height:4px;
+      left:12px;
+      top:14px;
+      transform:rotate(45deg);
+    }
+
+    .brand-mark::after{
+      width:22px;
+      height:4px;
+      left:12px;
+      top:28px;
+      transform:rotate(-45deg);
+    }
+
+    .brand-text{
+      display:grid;
+      line-height:1;
+    }
+
+    .brand-text strong{
+      font-family:"Cormorant Garamond", serif;
+      font-size:1.8rem;
+      font-weight:700;
+    }
+
+    .brand-text span{
+      font-size:.76rem;
+      letter-spacing:.18em;
+      text-transform:uppercase;
+      color:var(--muted);
+      font-weight:800;
+    }
+
+    .nav-links{
+      display:none;
+      gap:24px;
+      color:var(--muted);
+      font-weight:700;
+      font-size:.95rem;
+    }
+
+    .nav-links a{
+      position:relative;
+    }
+
+    .nav-links a::after{
+      content:"";
+      position:absolute;
+      left:0;
+      bottom:-6px;
+      width:0;
+      height:2px;
+      background:var(--primary);
+      transition:width .24s ease;
+    }
+
+    .nav-links a:hover::after{ width:100%; }
+
+    .nav-actions{
+      display:flex;
+      gap:12px;
+      align-items:center;
+    }
+
+    .btn{
+      min-height:52px;
+      padding:0 20px;
+      border:none;
+      cursor:pointer;
+      border-radius:999px;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap:10px;
+      font-weight:800;
+      transition:transform .18s ease, box-shadow .18s ease, background .18s ease, opacity .18s ease;
+    }
+
+    .btn:hover{ transform:translateY(-2px) scale(1.01); }
+    .btn:active{ transform:scale(.98); }
+    .btn:disabled{ opacity:.55; cursor:not-allowed; transform:none; }
+
+    .btn-primary{
+      color:#fff;
+      background:linear-gradient(135deg, var(--primary), var(--accent));
+      box-shadow:0 16px 34px rgba(47,93,80,.22);
+    }
+
+    .btn-secondary{
+      color:var(--text);
+      background:rgba(255,255,255,.54);
+      border:1px solid rgba(30,42,34,.1);
+      backdrop-filter:blur(10px);
+    }
+
+    .btn-ghost{
+      color:var(--primary);
+      background:rgba(47,93,80,.08);
+      border:1px solid rgba(47,93,80,.12);
+    }
+
+    .hero{
+      padding:48px 0 34px;
+    }
+
+    .hero-grid{
+      display:grid;
+      gap:26px;
+      align-items:stretch;
+    }
+
+    .hero-copy{
+      padding-top:12px;
+    }
+
+    .hero-copy h1{
+      font-size:clamp(3.8rem, 13vw, 7rem);
+      max-width:8.8ch;
+    }
+
+    .hero-copy p{
+      margin:18px 0 28px;
+      max-width:60ch;
+      color:var(--muted);
+      line-height:1.8;
+      font-size:clamp(1rem, 2vw, 1.08rem);
+    }
+
+    .hero-actions{
+      display:flex;
+      flex-wrap:wrap;
+      gap:14px;
+      margin-bottom:28px;
+    }
+
+    .hero-notes{
+      display:grid;
+      grid-template-columns:repeat(2, minmax(0,1fr));
+      gap:12px;
+      max-width:580px;
+    }
+
+    .hero-note{
+      padding:16px 18px;
+      border-radius:var(--radius-sm);
+      background:rgba(255,255,255,.46);
+      border:1px solid rgba(30,42,34,.08);
+      backdrop-filter:blur(10px);
+    }
+
+    .hero-note strong{
+      display:block;
+      margin-bottom:4px;
+      font-size:1.1rem;
+    }
+
+    .hero-note span{
+      color:var(--muted);
+      font-size:.92rem;
+      line-height:1.6;
+    }
+
+    .hero-art{
+      min-height:560px;
+      position:relative;
+      overflow:hidden;
+      border-radius:36px;
+      background:
+        linear-gradient(145deg, rgba(255,255,255,.26), rgba(255,255,255,.08)),
+        linear-gradient(135deg, #21493f, #456a4c 48%, #c79a5f);
+      border:1px solid rgba(255,255,255,.28);
+      box-shadow:var(--shadow);
+      isolation:isolate;
+    }
+
+    .hero-art::before{
+      content:"";
+      position:absolute;
+      inset:24px;
+      border-radius:30px;
+      border:1px solid rgba(255,255,255,.18);
+    }
+
+    .plate{
+      position:absolute;
+      width:min(72vw, 420px);
+      aspect-ratio:1;
+      border-radius:50%;
+      top:50%;
+      left:50%;
+      transform:translate(-50%, -50%);
+      background:
+        radial-gradient(circle at 50% 50%, #fff 0 39%, #f1ede5 39% 44%, #d5c8bb 44% 46%, #faf8f3 46% 60%, rgba(255,255,255,.08) 60%);
+      box-shadow:
+        inset 0 -18px 40px rgba(0,0,0,.08),
+        0 36px 80px rgba(19, 39, 32, .3);
+    }
+
+    .food{
+      position:absolute;
+      inset:50% auto auto 50%;
+      width:min(44vw, 240px);
+      aspect-ratio:1;
+      transform:translate(-50%, -50%);
+      border-radius:50%;
+      background:
+        radial-gradient(circle at 30% 50%, #85a85c 0 14%, transparent 14%),
+        radial-gradient(circle at 66% 34%, #d9b06e 0 17%, transparent 17%),
+        radial-gradient(circle at 58% 62%, #bf7f46 0 17%, transparent 17%),
+        radial-gradient(circle at 43% 39%, #5b7d3f 0 14%, transparent 14%),
+        radial-gradient(circle at 72% 63%, #8d5630 0 14%, transparent 14%),
+        radial-gradient(circle at 50% 50%, #5a3422 0 72%, #4a2819 73%);
+      filter:drop-shadow(0 10px 18px rgba(0,0,0,.24));
+    }
+
+    .leaf{
+      position:absolute;
+      width:76px;
+      height:34px;
+      background:linear-gradient(135deg, #89a95a, #48633a);
+      border-radius:100% 0 100% 0;
+      opacity:.94;
+    }
+
+    .leaf.a{ top:78px; left:58px; transform:rotate(-28deg); }
+    .leaf.b{ right:68px; bottom:84px; transform:rotate(148deg); }
+
+    .ring{
+      position:absolute;
+      border-radius:50%;
+      border:1px solid rgba(255,255,255,.22);
+    }
+
+    .ring.a{ width:180px; height:180px; left:-44px; bottom:-32px; }
+    .ring.b{ width:118px; height:118px; right:22px; top:18px; }
+
+    .floating-panel{
+      position:absolute;
+      width:min(220px, 54vw);
+      padding:16px;
+      border-radius:20px;
+      background:rgba(255,255,255,.72);
+      border:1px solid rgba(30,42,34,.08);
+      backdrop-filter:blur(12px);
+      box-shadow:var(--shadow);
+    }
+
+    .floating-panel h3{
+      margin:0 0 8px;
+      font-size:.95rem;
+      color:var(--primary);
+      text-transform:uppercase;
+      letter-spacing:.08em;
+    }
+
+    .floating-panel p{
+      margin:0;
+      color:var(--muted);
+      font-size:.9rem;
+      line-height:1.6;
+    }
+
+    .fp-a{ left:18px; bottom:18px; }
+    .fp-b{ right:18px; top:18px; }
+
+    .section-head{
+      display:grid;
+      gap:14px;
+      margin-bottom:36px;
+      max-width:840px;
+    }
+
+    .section-head h2{
+      font-size:clamp(2.8rem, 8vw, 4.9rem);
+    }
+
+    .section-head p{
+      margin:0;
+      color:var(--muted);
+      line-height:1.8;
+      max-width:64ch;
+    }
+
+    .feature-strips,
+    .menu-layout{
+      display:grid;
+      gap:18px;
+    }
+
+    .strip,
+    .menu-block,
+    .panel,
+    .order-builder,
+    .order-summary,
+    .pay-block{
+      background:linear-gradient(180deg, rgba(255,255,255,.68), rgba(255,255,255,.42));
+      border:1px solid rgba(30,42,34,.08);
+      box-shadow:var(--shadow);
+      backdrop-filter:blur(12px);
+    }
+
+    .strip{
+      display:grid;
+      grid-template-columns:1fr;
+      gap:18px;
+      padding:24px;
+      border-radius:28px;
+      position:relative;
+      overflow:hidden;
+    }
+
+    .strip::after{
+      content:"";
+      position:absolute;
+      width:220px;
+      height:220px;
+      border-radius:50%;
+      right:-40px;
+      bottom:-80px;
+      background:radial-gradient(circle, rgba(184,132,73,.18), transparent 70%);
+      pointer-events:none;
+    }
+
+    .strip-tag{
+      color:var(--accent);
+      text-transform:uppercase;
+      letter-spacing:.12em;
+      font-size:.82rem;
+      font-weight:800;
+    }
+
+    .strip h3,
+    .menu-block h3,
+    .order-builder h3,
+    .order-summary h3,
+    .pay-block h3{
+      margin:0 0 14px;
+      font-size:1.5rem;
+      line-height:1.08;
+      color:var(--primary);
+    }
+
+    .strip p,
+    .strip ul{
+      margin:0;
+      color:var(--muted);
+      line-height:1.8;
+    }
+
+    .strip ul{ padding-left:18px; }
+
+    .menu-block{
+      padding:24px;
+      border-radius:28px;
+    }
+
+    .menu-list{
+      display:grid;
+      gap:14px;
+    }
+
+    .menu-item{
+      display:grid;
+      grid-template-columns:1fr auto;
+      gap:10px 16px;
+      align-items:start;
+      padding-bottom:14px;
+      border-bottom:1px dashed rgba(30,42,34,.12);
+    }
+
+    .menu-item:last-child{
+      border-bottom:none;
+      padding-bottom:0;
+    }
+
+    .menu-item strong{
+      font-size:1rem;
+      display:block;
+      margin-bottom:4px;
+    }
+
+    .menu-item span{
+      color:var(--muted);
+      font-size:.92rem;
+      line-height:1.6;
+    }
+
+    .price{
+      font-weight:800;
+      color:var(--accent);
+      white-space:nowrap;
+      font-size:1rem;
+    }
+
+    .order-shell{
+      display:grid;
+      gap:20px;
+      align-items:start;
+    }
+
+    .order-builder,
+    .order-summary{
+      padding:24px;
+      border-radius:28px;
+    }
+
+    .menu-picker{
+      display:grid;
+      gap:12px;
+    }
+
+    .pick-item{
+      display:grid;
+      grid-template-columns: 1fr auto auto;
+      gap:12px;
+      align-items:center;
+      padding:16px;
+      border-radius:20px;
+      background:rgba(255,255,255,.58);
+      border:1px solid rgba(30,42,34,.08);
+      transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    }
+
+    .pick-item:hover{
+      transform:translateY(-2px);
+      box-shadow:0 14px 30px rgba(47,93,80,.08);
+      border-color:rgba(47,93,80,.18);
+    }
+
+    .pick-meta strong{
+      display:block;
+      margin-bottom:4px;
+      font-size:1rem;
+    }
+
+    .pick-meta span{
+      display:block;
+      color:var(--muted);
+      font-size:.9rem;
+      line-height:1.55;
+    }
+
+    .pick-controls{
+      display:flex;
+      align-items:center;
+      gap:10px;
+    }
+
+    .qty-box{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:6px;
+      border-radius:999px;
+      background:rgba(47,93,80,.08);
+      border:1px solid rgba(47,93,80,.12);
+    }
+
+    .qty-btn{
+      width:34px;
+      height:34px;
+      border:none;
+      border-radius:50%;
+      background:#fff;
+      color:var(--primary);
+      font-weight:800;
+      cursor:pointer;
+      transition:transform .15s ease, background .15s ease;
+    }
+
+    .qty-btn:hover{ transform:scale(1.08); }
+    .qty-value{
+      min-width:24px;
+      text-align:center;
+      font-weight:800;
+    }
+
+    .inline-grid{
+      display:grid;
+      gap:14px;
+      grid-template-columns:1fr;
+      margin-top:20px;
+    }
+
+    .field{
+      display:grid;
+      gap:8px;
+    }
+
+    .field label{
+      font-size:.92rem;
+      font-weight:800;
+      letter-spacing:.02em;
+    }
+
+    .field input,
+    .field select,
+    .field textarea{
+      width:100%;
+      min-height:54px;
+      border-radius:16px;
+      border:1px solid rgba(30,42,34,.12);
+      background:rgba(255,255,255,.76);
+      padding:14px 16px;
+      color:var(--text);
+      outline:none;
+      transition:border-color .18s ease, box-shadow .18s ease;
+    }
+
+    .field textarea{
+      min-height:110px;
+      resize:vertical;
+    }
+
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus{
+      border-color:rgba(47,93,80,.45);
+      box-shadow:0 0 0 4px rgba(47,93,80,.10);
+    }
+
+    .order-type-switch,
+    .payment-options{
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+    }
+
+    .chip{
+      min-height:46px;
+      padding:0 14px;
+      border-radius:999px;
+      border:1px solid rgba(30,42,34,.12);
+      background:rgba(255,255,255,.56);
+      color:var(--text);
+      font-weight:800;
+      cursor:pointer;
+      transition:.2s ease;
+    }
+
+    .chip.active{
+      background:linear-gradient(135deg, var(--primary), var(--accent));
+      color:#fff;
+      box-shadow:0 12px 26px rgba(47,93,80,.16);
+    }
+
+    .summary-list{
+      display:grid;
+      gap:12px;
+      margin-bottom:18px;
+    }
+
+    .summary-empty{
+      padding:16px;
+      border-radius:18px;
+      background:rgba(47,93,80,.06);
+      color:var(--muted);
+      line-height:1.7;
+    }
+
+    .summary-item{
+      display:grid;
+      grid-template-columns:1fr auto;
+      gap:8px 14px;
+      padding:14px 0;
+      border-bottom:1px dashed rgba(30,42,34,.12);
+    }
+
+    .summary-item:last-child{ border-bottom:none; }
+
+    .summary-item strong{
+      display:block;
+      margin-bottom:4px;
+      font-size:.98rem;
+    }
+
+    .summary-item span{
+      color:var(--muted);
+      font-size:.9rem;
+      line-height:1.55;
+    }
+
+    .summary-price{
+      font-weight:800;
+      color:var(--accent);
+      white-space:nowrap;
+    }
+
+    .totals{
+      display:grid;
+      gap:10px;
+      padding-top:16px;
+      border-top:1px solid rgba(30,42,34,.08);
+      margin-top:10px;
+    }
+
+    .total-row{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      color:var(--muted);
+      font-size:.95rem;
+    }
+
+    .total-row strong{
+      color:var(--text);
+      font-size:1rem;
+    }
+
+    .grand-total{
+      font-size:1.18rem;
+      font-weight:800;
+      color:var(--primary);
+    }
+
+    .pay-grid{
+      display:grid;
+      gap:20px;
+    }
+
+    .pay-block{
+      padding:24px;
+      border-radius:28px;
+    }
+
+    .payment-note{
+      color:var(--muted);
+      line-height:1.75;
+      margin:0 0 16px;
+    }
+
+    .status{
+      margin-top:16px;
+      padding:14px 16px;
+      border-radius:16px;
+      display:none;
+      font-weight:700;
+      line-height:1.6;
+    }
+
+    .status.show{ display:block; }
+    .status.success{
+      background:rgba(37,107,63,.12);
+      color:var(--success);
+      border:1px solid rgba(37,107,63,.18);
+    }
+    .status.error{
+      background:rgba(179,38,30,.10);
+      color:var(--danger);
+      border:1px solid rgba(179,38,30,.18);
+    }
+    .status.info{
+      background:rgba(47,93,80,.08);
+      color:var(--primary);
+      border:1px solid rgba(47,93,80,.14);
+    }
+    .status.warn{
+      background:rgba(184,132,73,.10);
+      color:var(--warning);
+      border:1px solid rgba(184,132,73,.18);
+    }
+
+    .split{
+      display:grid;
+      gap:22px;
+      align-items:start;
+    }
+
+    .panel{
+      border-radius:28px;
+    }
+
+    .config-panel{
+      padding:24px;
+      position:sticky;
+      top:96px;
+    }
+
+    .config-panel h3{
+      margin:0 0 14px;
+      font-size:1.35rem;
+    }
+
+    .config-panel p{
+      margin:0 0 18px;
+      color:var(--muted);
+      line-height:1.75;
+      font-size:.96rem;
+    }
+
+    .codebox{
+      background:#1b2620;
+      color:#eef4ef;
+      border-radius:20px;
+      padding:16px;
+      overflow:auto;
+      font-size:.86rem;
+      line-height:1.65;
+      border:1px solid rgba(255,255,255,.08);
+    }
+
+    .config-list{
+      display:grid;
+      gap:10px;
+      margin-top:18px;
+    }
+
+    .config-item{
+      padding:12px 0;
+      border-bottom:1px dashed rgba(30,42,34,.12);
+    }
+
+    .config-item:last-child{ border-bottom:none; }
+
+    .config-item strong{
+      display:block;
+      margin-bottom:4px;
+      font-size:.95rem;
+    }
+
+    .config-item span{
+      color:var(--muted);
+      font-size:.9rem;
+    }
+
+    .schema-panel{
+      padding:26px;
+    }
+
+    .schema-panel h3{
+      margin:0 0 10px;
+      font-size:1.5rem;
+    }
+
+    .schema-panel p{
+      margin:0 0 18px;
+      color:var(--muted);
+      line-height:1.8;
+    }
+
+    .schema-grid{
+      display:grid;
+      gap:16px;
+    }
+
+    .schema-table{
+      padding:18px;
+      border-radius:20px;
+      border:1px solid rgba(30,42,34,.08);
+      background:rgba(255,255,255,.46);
+    }
+
+    .schema-table h4{
+      margin:0 0 10px;
+      font-size:1.1rem;
+      color:var(--primary);
+    }
+
+    .schema-table ul{
+      margin:0;
+      padding-left:18px;
+      font-size:.94rem;
+      line-height:1.8;
+    }
+
+    .forms-shell{
+      display:grid;
+      gap:20px;
+    }
+
+    .tabs{
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+      margin-bottom:6px;
+    }
+
+    .tab-btn{
+      min-height:48px;
+      padding:0 16px;
+      border-radius:999px;
+      border:1px solid rgba(30,42,34,.1);
+      background:rgba(255,255,255,.48);
+      color:var(--text);
+      font-weight:800;
+      cursor:pointer;
+      transition:.2s ease;
+    }
+
+    .tab-btn.active{
+      color:#fff;
+      background:linear-gradient(135deg, var(--primary), var(--accent));
+      box-shadow:0 14px 28px rgba(47,93,80,.18);
+    }
+
+    .form-panel{
+      display:none;
+      padding:24px;
+      border-radius:28px;
+    }
+
+    .form-panel.active{
+      display:block;
+      animation:fadeIn .35s ease;
+    }
+
+    @keyframes fadeIn{
+      from{ opacity:0; transform:translateY(10px); }
+      to{ opacity:1; transform:translateY(0); }
+    }
+
+    .form-panel h3{
+      margin:0 0 8px;
+      font-size:1.6rem;
+    }
+
+    .form-panel p{
+      margin:0 0 22px;
+      color:var(--muted);
+      line-height:1.75;
+    }
+
+    .form-grid{
+      display:grid;
+      gap:14px;
+      grid-template-columns:1fr;
+    }
+
+    .hint{
+      color:var(--muted);
+      font-size:.85rem;
+      line-height:1.6;
+    }
+
+    .footer{
+      padding:36px 0 54px;
+      color:var(--muted);
+    }
+
+    .footer-box{
+      display:grid;
+      gap:16px;
+      padding:24px;
+      border-radius:24px;
+      border:1px solid rgba(30,42,34,.08);
+      background:rgba(255,255,255,.46);
+      box-shadow:var(--shadow);
+    }
+
+    .footer small{
+      font-size:.9rem;
+      line-height:1.7;
+    }
+
+    .hidden{ display:none !important; }
+
+    @media (min-width: 860px){
+      .nav-links{ display:flex; }
+      .hero-grid{
+        grid-template-columns:1.03fr .97fr;
+        gap:34px;
+      }
+      .feature-strips .strip{
+        grid-template-columns:1.08fr .92fr;
+        align-items:start;
+      }
+      .menu-layout{
+        grid-template-columns:repeat(3, minmax(0,1fr));
+      }
+      .order-shell{
+        grid-template-columns:1.1fr .9fr;
+      }
+      .inline-grid.two,
+      .form-grid.two,
+      .pay-grid{
+        grid-template-columns:repeat(2, minmax(0,1fr));
+      }
+      .split{
+        grid-template-columns:.9fr 1.1fr;
+      }
+      .schema-grid{
+        grid-template-columns:repeat(2, minmax(0,1fr));
+      }
+    }
+
+    @media (max-width: 859px){
+      .config-panel{
+        position:relative;
+        top:auto;
+      }
+      .pick-item{
+        grid-template-columns:1fr;
+      }
+      .pick-controls{
+        justify-content:space-between;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav">
+      <a href="#inicio" class="brand" aria-label="Página inicial Verde & Fogo">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div class="brand-text">
+          <strong>Verde & Fogo</strong>
+          <span>Pedidos & Pagamento</span>
+        </div>
+      </a>
+
+      <nav class="nav-links" aria-label="Navegação principal">
+        <a href="#recursos">Recursos</a>
+        <a href="#cardapio">Cardápio</a>
+        <a href="#pedido">Montar pedido</a>
+        <a href="#pagamento">Pagamento</a>
+        <a href="#supabase">Supabase</a>
+        <a href="#cadastros">Cadastros</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a class="btn btn-secondary" href="#pedido">Montar pedido</a>
+        <a class="btn btn-primary" href="#pagamento">Pagar</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="inicio">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy stagger">
+          <span class="eyebrow">Restaurante • Delivery • Mesa • Checkout</span>
+          <h1 class="display">Cardápio, montagem de pedidos e pagamento em um só lugar</h1>
+          <p>
+            Agora o site inclui um fluxo mais completo: o cliente escolhe os itens do cardápio,
+            monta o pedido, define se é delivery ou mesa, seleciona a forma de pagamento e pode salvar
+            tudo em estrutura relacional no Supabase.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#pedido">Começar pedido</a>
+            <a class="btn btn-secondary" href="#cardapio">Ver cardápio</a>
+          </div>
+
+          <div class="hero-notes">
+            <div class="hero-note">
+              <strong>Montagem do pedido</strong>
+              <span>Adicione itens, ajuste quantidades, informe observações e acompanhe o total em tempo real.</span>
+            </div>
+            <div class="hero-note">
+              <strong>Pagamento</strong>
+              <span>Dinheiro, PIX ou cartão com resumo completo do pedido para salvar no Supabase.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-art reveal" aria-hidden="true">
+          <div class="plate"></div>
+          <div class="food"></div>
+          <div class="leaf a"></div>
+          <div class="leaf b"></div>
+          <div class="ring a"></div>
+          <div class="ring b"></div>
+
+          <div class="floating-panel fp-a">
+            <h3>Checkout</h3>
+            <p>Subtotal, taxa de entrega, total final e método de pagamento no mesmo fluxo.</p>
+          </div>
+
+          <div class="floating-panel fp-b">
+            <h3>Pedido flexível</h3>
+            <p>Use para delivery ou para atendimento nas mesas, com dados específicos para cada caso.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="recursos">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Fluxo completo</span>
+          <h2 class="display">Do cardápio ao pagamento</h2>
+          <p>
+            A página foi expandida para funcionar como uma experiência mais próxima de um sistema real:
+            cadastro de usuários, exibição do cardápio, montagem do pedido e finalização com pagamento.
+          </p>
+        </div>
+
+        <div class="feature-strips">
+          <article class="strip reveal">
+            <div>
+              <div class="strip-tag">01 • Escolha</div>
+              <h3>O cliente navega pelo cardápio e seleciona os itens</h3>
+            </div>
+            <div>
+              <p>
+                Os itens do cardápio também alimentam a área de montagem do pedido,
+                permitindo escolher quantidades e visualizar preços automaticamente.
+              </p>
+            </div>
+          </article>
+
+          <article class="strip reveal">
+            <div>
+              <div class="strip-tag">02 • Montagem</div>
+              <h3>O pedido pode ser delivery ou consumo na mesa</h3>
+            </div>
+            <div>
+              <ul>
+                <li>Delivery com endereço</li>
+                <li>Mesa com número da mesa</li>
+                <li>Observações do pedido</li>
+                <li>Total calculado em tempo real</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="strip reveal">
+            <div>
+              <div class="strip-tag">03 • Pagamento</div>
+              <h3>Forma de pagamento escolhida antes de concluir</h3>
+            </div>
+            <div>
+              <p>
+                O cliente pode indicar pagamento em PIX, cartão ou dinheiro.
+                O sistema prepara a estrutura para registrar o pedido e os itens no Supabase.
+              </p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="cardapio">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Cardápio da casa</span>
+          <h2 class="display">Pratos que entram direto no pedido</h2>
+          <p>
+            Os itens abaixo aparecem tanto no cardápio visual quanto na área de montagem do pedido.
+            Se quiser, depois posso transformar esses itens em dados dinâmicos vindos de uma tabela no Supabase.
+          </p>
+        </div>
+
+        <div class="menu-layout">
+          <article class="menu-block reveal">
+            <h3>Pratos principais</h3>
+            <div class="menu-list">
+              <div class="menu-item">
+                <div>
+                  <strong>Filé ao molho da casa</strong>
+                  <span>Filé grelhado com molho cremoso, legumes tostados e purê rústico.</span>
+                </div>
+                <div class="price">R$ 46,90</div>
+              </div>
+              <div class="menu-item">
+                <div>
+                  <strong>Risoto de cogumelos</strong>
+                  <span>Arroz arbóreo, mix de cogumelos frescos, parmesão e toque de ervas.</span>
+                </div>
+                <div class="price">R$ 39,90</div>
+              </div>
+              <div class="menu-item">
+                <div>
+                  <strong>Frango crocante da fazenda</strong>
+                  <span>Sobrecoxa empanada, arroz cremoso e salada de folhas verdes.</span>
+                </div>
+                <div class="price">R$ 34,90</div>
+              </div>
+              <div class="menu-item">
+                <div>
+                  <strong>Massa verde artesanal</strong>
+                  <span>Talharim ao pesto com tomate assado e lascas de queijo curado.</span>
+                </div>
+                <div class="price">R$ 36,90</div>
+              </div>
+            </div>
+          </article>
+
+          <article class="menu-block reveal">
+            <h3>Bebidas</h3>
+            <div class="menu-list">
+              <div class="menu-item">
+                <div>
+                  <strong>Limonada da horta</strong>
+                  <span>Limão fresco, hortelã e leve toque de açúcar mascavo.</span>
+                </div>
+                <div class="price">R$ 9,90</div>
+              </div>
+              <div class="menu-item">
+                <div>
+                  <strong>Suco tropical</strong>
+                  <span>Abacaxi, maracujá e gengibre batidos na hora.</span>
+                </div>
+                <div class="price">R$ 12,90</div>
+              </div>
+              <div class="menu-item">
+                <div>
+                  <strong>Refrigerante lata</strong>
+                  <span>Sabores tradicionais servidos gelados.</span>
+                </div>
+                <div class="price">R$ 6,50</div>
+              </div>
+              <div class="menu-item">
+                <div>
+                  <strong>Água com gás</strong>
+                  <span>Garrafa individual para acompanhar qualquer refeição.</span>
+                </div>
+                <div class="price">R$ 5,50</div>
+              </div>
+            </div>
+          </article>
+
+          <article class="menu-block reveal">
+            <h3>Sobremesas</h3>
+            <div class="menu-list">
+              <div class="menu-item">
+                <div>
+                  <strong>Torta morna de chocolate</strong>
+                  <span>Massa intensa de chocolate com calda e creme leve.</span>
+                </div>
+                <div class="price">R$ 18,90</div>
+              </div>
+              <div class="menu-item">
+                <div>
+                  <strong>Pudim da casa</strong>
+                  <span>Receita clássica com calda dourada e textura cremosa.</span>
+                </div>
+                <div class="price">R$ 13,90</div>
+              </div>
+              <div class="menu-item">
+                <div>
+                  <strong>Cheesecake de frutas vermelhas</strong>
+                  <span>Base crocante, creme delicado e cobertura artesanal.</span>
+                </div>
+                <div class="price">R$ 16,90</div>
+              </div>
+              <div class="menu-item">
+                <div>
+                  <strong>Sorvete artesanal</strong>
+                  <span>Duas bolas com sabores do dia e crocante de castanhas.</span>
+                </div>
+                <div class="price">R$ 14,90</div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="pedido">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Montagem de pedidos</span>
+          <h2 class="display">Escolha itens, defina o tipo e acompanhe o total</h2>
+          <p>
+            Esta área permite montar o pedido completo. O cliente escolhe os itens, informa se o pedido é delivery
+            ou mesa, e o sistema calcula subtotal, taxa de entrega e total final.
+          </p>
+        </div>
+
+        <div class="order-shell">
+          <section class="order-builder reveal" aria-labelledby="pedidoTitulo">
+            <h3 id="pedidoTitulo">Adicionar itens ao pedido</h3>
+
+            <div class="menu-picker" id="menuPicker"></div>
+
+            <div class="inline-grid two" style="margin-top:24px;">
+              <div class="field">
+                <label>Tipo de pedido</label>
+                <div class="order-type-switch" id="orderTypeSwitch">
+                  <button type="button" class="chip active" data-order-type="delivery">Delivery</button>
+                  <button type="button" class="chip" data-order-type="mesa">Mesa</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="orderClienteNome">Nome do cliente</label>
+                <input id="orderClienteNome" type="text" placeholder="Ex.: Mariana Souza" />
+              </div>
+            </div>
+
+            <div class="inline-grid two">
+              <div class="field">
+                <label for="orderTelefone">Telefone / celular</label>
+                <input id="orderTelefone" type="tel" placeholder="(11) 99999-9999" />
+              </div>
+
+              <div class="field" id="mesaNumeroWrap" style="display:none;">
+                <label for="orderMesaNumero">Número da mesa</label>
+                <input id="orderMesaNumero" type="number" min="1" placeholder="12" />
+              </div>
+            </div>
+
+            <div id="deliveryFields">
+              <div class="inline-grid two">
+                <div class="field">
+                  <label for="orderCep">CEP</label>
+                  <input id="orderCep" type="text" placeholder="00000-000" />
+                </div>
+                <div class="field">
+                  <label for="orderRua">Rua</label>
+                  <input id="orderRua" type="text" placeholder="Rua das Flores" />
+                </div>
+                <div class="field">
+                  <label for="orderNumero">Número</label>
+                  <input id="orderNumero" type="text" placeholder="123" />
+                </div>
+                <div class="field">
+                  <label for="orderBairro">Bairro</label>
+                  <input id="orderBairro" type="text" placeholder="Centro" />
+                </div>
+                <div class="field">
+                  <label for="orderCidade">Cidade</label>
+                  <input id="orderCidade" type="text" placeholder="São Paulo" />
+                </div>
+                <div class="field">
+                  <label for="orderUf">UF</label>
+                  <input id="orderUf" type="text" maxlength="2" placeholder="SP" />
+                </div>
+              </div>
+            </div>
+
+            <div class="inline-grid">
+              <div class="field">
+                <label for="orderObs">Observações do pedido</label>
+                <textarea id="orderObs" placeholder="Ex.: sem cebola, molho à parte, entregar na portaria..."></textarea>
+              </div>
+            </div>
+          </section>
+
+          <aside class="order-summary reveal" aria-labelledby="resumoTitulo">
+            <h3 id="resumoTitulo">Resumo do pedido</h3>
+
+            <div class="summary-list" id="summaryList">
+              <div class="summary-empty">Nenhum item adicionado ainda. Escolha produtos para montar o pedido.</div>
+            </div>
+
+            <div class="totals">
+              <div class="total-row">
+                <span>Subtotal</span>
+                <strong id="subtotalValue">R$ 0,00</strong>
+              </div>
+              <div class="total-row">
+                <span>Taxa de entrega</span>
+                <strong id="deliveryFeeValue">R$ 0,00</strong>
+              </div>
+              <div class="total-row grand-total">
+                <span>Total</span>
+                <strong id="totalValue">R$ 0,00</strong>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:22px;">
+              <a href="#pagamento" class="btn btn-primary">Ir para pagamento</a>
+              <button type="button" class="btn btn-ghost" id="clearOrderBtn">Limpar pedido</button>
+            </div>
+
+            <div class="status info show" id="orderStatus">
+              Monte o pedido e depois finalize no bloco de pagamento abaixo.
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="pagamento">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Pagamento</span>
+          <h2 class="display">Escolha a forma de pagamento e conclua</h2>
+          <p>
+            O checkout abaixo prepara os dados do pedido para gravação no Supabase.
+            Nesta versão, o pagamento é informativo e operacional: ele registra o método escolhido no pedido.
+          </p>
+        </div>
+
+        <div class="pay-grid">
+          <section class="pay-block reveal">
+            <h3>Forma de pagamento</h3>
+            <p class="payment-note">
+              Selecione como o cliente vai pagar. Para dinheiro, é possível informar o troco.
+            </p>
+
+            <div class="field" style="margin-bottom:16px;">
+              <label>Método</label>
+              <div class="payment-options" id="paymentOptions">
+                <button type="button" class="chip active" data-payment="pix">PIX</button>
+                <button type="button" class="chip" data-payment="cartao">Cartão</button>
+                <button type="button" class="chip" data-payment="dinheiro">Dinheiro</button>
+              </div>
+            </div>
+
+            <div class="inline-grid two">
+              <div class="field" id="cashChangeWrap" style="display:none;">
+                <label for="cashChange">Troco para quanto?</label>
+                <input id="cashChange" type="number" min="0" step="0.01" placeholder="Ex.: 100,00" />
+              </div>
+
+              <div class="field">
+                <label for="paymentStatus">Status do pagamento</label>
+                <select id="paymentStatus">
+                  <option value="pendente">Pendente</option>
+                  <option value="pago">Pago</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="status warn show" id="paymentInfo">
+              Este fluxo registra a forma de pagamento no pedido. Se quiser, depois posso integrar PIX real, Stripe ou Mercado Pago.
+            </div>
+          </section>
+
+          <section class="pay-block reveal">
+            <h3>Finalizar pedido</h3>
+            <p class="payment-note">
+              Ao concluir, o sistema pode salvar o pedido principal e os itens em tabelas relacionais no Supabase.
+            </p>
+
+            <div class="totals">
+              <div class="total-row">
+                <span>Itens no pedido</span>
+                <strong id="checkoutItemsCount">0 item(s)</strong>
+              </div>
+              <div class="total-row">
+                <span>Pagamento</span>
+                <strong id="checkoutPaymentMethod">PIX</strong>
+              </div>
+              <div class="total-row grand-total">
+                <span>Total final</span>
+                <strong id="checkoutTotal">R$ 0,00</strong>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:22px;">
+              <button type="button" class="btn btn-primary" id="finishOrderBtn">Concluir e salvar pedido</button>
+              <button type="button" class="btn btn-secondary" id="simulateBtn">Simular checkout</button>
+            </div>
+
+            <div class="status info show" id="finishStatus">
+              O pedido ainda não foi concluído. Adicione itens e selecione o pagamento.
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="supabase">
+      <div class="container split">
+        <aside class="panel config-panel reveal">
+          <h3>Como conectar ao Supabase</h3>
+          <p>
+            Para salvar pedidos reais, itens do pedido e pagamento, crie as tabelas sugeridas
+            e preencha as credenciais no script ao final da página.
+          </p>
+
+          <div class="codebox">
+const SUPABASE_URL = "https://SEU-PROJETO.supabase.co";
+const SUPABASE_ANON_KEY = "SUA_ANON_KEY";
+          </div>
+
+          <div class="config-list">
+            <div class="config-item">
+              <strong>1. Projeto</strong>
+              <span>Crie o projeto no painel do Supabase.</span>
+            </div>
+            <div class="config-item">
+              <strong>2. SQL Editor</strong>
+              <span>Execute o schema das tabelas de usuários, pedidos e itens.</span>
+            </div>
+            <div class="config-item">
+              <strong>3. Auth</strong>
+              <span>Ative e-mail e senha para o administrador.</span>
+            </div>
+            <div class="config-item">
+              <strong>4. Políticas</strong>
+              <span>Configure RLS conforme a segurança do seu sistema.</span>
+            </div>
+          </div>
+        </aside>
+
+        <div class="panel schema-panel reveal">
+          <h3>Estrutura relacional expandida</h3>
+          <p>
+            Agora há suporte também para salvar pedidos e itens. Assim, o sistema fica pronto para operar
+            com histórico, relatórios e painel administrativo.
+          </p>
+
+          <div class="schema-grid">
+            <div class="schema-table">
+              <h4>admins</h4>
+              <ul>
+                <li><strong>id uuid primary key</strong> references auth.users(id)</li>
+                <li><strong>nome text</strong></li>
+                <li><strong>email text unique</strong></li>
+                <li><strong>created_at timestamptz default now()</strong></li>
+              </ul>
+            </div>
+
+            <div class="schema-table">
+              <h4>clientes_delivery</h4>
+              <ul>
+                <li><strong>id uuid primary key default gen_random_uuid()</strong></li>
+                <li><strong>nome text</strong></li>
+                <li><strong>celular text unique</strong></li>
+                <li><strong>cep text</strong>, <strong>rua text</strong>, <strong>numero text</strong></li>
+                <li><strong>bairro text</strong>, <strong>cidade text</strong>, <strong>uf text</strong></li>
+                <li><strong>complemento text</strong>, <strong>referencia text</strong></li>
+              </ul>
+            </div>
+
+            <div class="schema-table">
+              <h4>clientes_mesa</h4>
+              <ul>
+                <li><strong>id uuid primary key default gen_random_uuid()</strong></li>
+                <li><strong>nome text</strong></li>
+                <li><strong>telefone text</strong></li>
+                <li><strong>numero_mesa integer</strong></li>
+                <li><strong>created_at timestamptz default now()</strong></li>
+              </ul>
+            </div>
+
+            <div class="schema-table">
+              <h4>pedidos</h4>
+              <ul>
+                <li><strong>id uuid primary key default gen_random_uuid()</strong></li>
+                <li><strong>tipo text</strong> check (tipo in ('delivery','mesa'))</li>
+                <li><strong>cliente_nome text</strong></li>
+                <li><strong>telefone text</strong></li>
+                <li><strong>numero_mesa integer</strong></li>
+                <li><strong>endereco jsonb</strong></li>
+                <li><strong>observacoes text</strong></li>
+                <li><strong>subtotal numeric(10,2)</strong></li>
+                <li><strong>taxa_entrega numeric(10,2)</strong></li>
+                <li><strong>total numeric(10,2)</strong></li>
+                <li><strong>metodo_pagamento text</strong></li>
+                <li><strong>status_pagamento text</strong></li>
+                <li><strong>troco_para numeric(10,2)</strong></li>
+                <li><strong>created_at timestamptz default now()</strong></li>
+              </ul>
+            </div>
+
+            <div class="schema-table">
+              <h4>pedido_itens</h4>
+              <ul>
+                <li><strong>id uuid primary key default gen_random_uuid()</strong></li>
+                <li><strong>pedido_id uuid</strong> references pedidos(id) on delete cascade</li>
+                <li><strong>nome_item text</strong></li>
+                <li><strong>categoria text</strong></li>
+                <li><strong>preco_unitario numeric(10,2)</strong></li>
+                <li><strong>quantidade integer</strong></li>
+                <li><strong>subtotal_item numeric(10,2)</strong></li>
+              </ul>
+            </div>
+
+            <div class="schema-table">
+              <h4>SQL sugerido</h4>
+              <div class="codebox" style="margin-top:10px;">
+create extension if not exists pgcrypto;
+
+create table if not exists public.admins (
+  id uuid primary key references auth.users(id) on delete cascade,
+  nome text not null,
+  email text not null unique,
+  created_at timestamptz default now()
+);
+
+create table if not exists public.clientes_delivery (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  celular text not null unique,
+  cep text not null,
+  rua text not null,
+  numero text not null,
+  bairro text not null,
+  cidade text not null,
+  uf text not null,
+  complemento text,
+  referencia text,
+  created_at timestamptz default now()
+);
+
+create table if not exists public.clientes_mesa (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  telefone text not null,
+  numero_mesa integer not null,
+  created_at timestamptz default now()
+);
+
+create table if not exists public.pedidos (
+  id uuid primary key default gen_random_uuid(),
+  tipo text not null check (tipo in ('delivery','mesa')),
+  cliente_nome text not null,
+  telefone text not null,
+  numero_mesa integer,
+  endereco jsonb,
+  observacoes text,
+  subtotal numeric(10,2) not null default 0,
+  taxa_entrega numeric(10,2) not null default 0,
+  total numeric(10,2) not null default 0,
+  metodo_pagamento text not null,
+  status_pagamento text not null default 'pendente',
+  troco_para numeric(10,2),
+  created_at timestamptz default now()
+);
+
+create table if not exists public.pedido_itens (
+  id uuid primary key default gen_random_uuid(),
+  pedido_id uuid not null references public.pedidos(id) on delete cascade,
+  nome_item text not null,
+  categoria text not null,
+  preco_unitario numeric(10,2) not null,
+  quantidade integer not null,
+  subtotal_item numeric(10,2) not null
+);
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="cadastros">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Cadastros</span>
+          <h2 class="display">Administrador e clientes continuam disponíveis</h2>
+          <p>
+            Mantive os cadastros separados para o fluxo do restaurante. Você pode registrar administrador,
+            clientes de delivery e clientes de mesa normalmente.
+          </p>
+        </div>
+
+        <div class="forms-shell">
+          <div class="tabs reveal" role="tablist" aria-label="Tipos de cadastro">
+            <button class="tab-btn active" role="tab" aria-selected="true" aria-controls="tab-admin" id="btn-admin" data-tab="admin">Administrador</button>
+            <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-delivery" id="btn-delivery" data-tab="delivery">Cliente Delivery</button>
+            <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-mesa" id="btn-mesa" data-tab="mesa">Cliente Mesa</button>
+          </div>
+
+          <section class="panel form-panel active reveal" id="tab-admin" role="tabpanel" aria-labelledby="btn-admin">
+            <h3>Cadastro de administrador</h3>
+            <p>
+              Cria o usuário no <strong>Supabase Auth</strong> e registra o perfil na tabela <strong>admins</strong>.
+            </p>
+
+            <form id="adminForm" novalidate>
+              <div class="form-grid two">
+                <div class="field">
+                  <label for="adminNome">Nome do administrador</label>
+                  <input id="adminNome" name="nome" type="text" placeholder="Ex.: Carlos Oliveira" required />
+                </div>
+                <div class="field">
+                  <label for="adminEmail">E-mail</label>
+                  <input id="adminEmail" name="email" type="email" placeholder="admin@restaurante.com" required />
+                </div>
+                <div class="field">
+                  <label for="adminSenha">Senha</label>
+                  <input id="adminSenha" name="senha" type="password" minlength="6" placeholder="Mínimo de 6 caracteres" required />
+                </div>
+                <div class="field">
+                  <label for="adminSenha2">Confirmar senha</label>
+                  <input id="adminSenha2" name="senha2" type="password" minlength="6" placeholder="Repita a senha" required />
+                </div>
+              </div>
+
+              <p class="hint">
+                Em produção, complemente com confirmação de e-mail, recuperação de senha e políticas de acesso.
+              </p>
+
+              <button class="btn btn-primary" type="submit">Cadastrar administrador</button>
+              <div class="status info show" id="adminStatus">
+                Preencha suas credenciais do Supabase no script para habilitar o cadastro real.
+              </div>
+            </form>
+          </section>
+
+          <section class="panel form-panel reveal" id="tab-delivery" role="tabpanel" aria-labelledby="btn-delivery">
+            <h3>Cadastro de cliente para delivery</h3>
+            <p>
+              Registra cliente por celular com endereço completo, ideal para entregas e histórico.
+            </p>
+
+            <form id="deliveryForm" novalidate>
+              <div class="form-grid two">
+                <div class="field">
+                  <label for="deliveryNome">Nome completo</label>
+                  <input id="deliveryNome" name="nome" type="text" placeholder="Ex.: Mariana Souza" required />
+                </div>
+                <div class="field">
+                  <label for="deliveryCelular">Celular</label>
+                  <input id="deliveryCelular" name="celular" type="tel" placeholder="(11) 99999-9999" required />
+                </div>
+                <div class="field">
+                  <label for="deliveryCep">CEP</label>
+                  <input id="deliveryCep" name="cep" type="text" placeholder="00000-000" required />
+                </div>
+                <div class="field">
+                  <label for="deliveryRua">Rua</label>
+                  <input id="deliveryRua" name="rua" type="text" placeholder="Rua das Flores" required />
+                </div>
+                <div class="field">
+                  <label for="deliveryNumero">Número</label>
+                  <input id="deliveryNumero" name="numero" type="text" placeholder="123" required />
+                </div>
+                <div class="field">
+                  <label for="deliveryBairro">Bairro</label>
+                  <input id="deliveryBairro" name="bairro" type="text" placeholder="Centro" required />
+                </div>
+                <div class="field">
+                  <label for="deliveryCidade">Cidade</label>
+                  <input id="deliveryCidade" name="cidade" type="text" placeholder="São Paulo" required />
+                </div>
+                <div class="field">
+                  <label for="deliveryUf">UF</label>
+                  <input id="deliveryUf" name="uf" type="text" maxlength="2" placeholder="SP" required />
+                </div>
+                <div class="field">
+                  <label for="deliveryComplemento">Complemento</label>
+                  <input id="deliveryComplemento" name="complemento" type="text" placeholder="Apto, bloco, casa..." />
+                </div>
+                <div class="field">
+                  <label for="deliveryReferencia">Referência</label>
+                  <input id="deliveryReferencia" name="referencia" type="text" placeholder="Próximo à farmácia" />
+                </div>
+              </div>
+
+              <button class="btn btn-primary" type="submit">Cadastrar cliente delivery</button>
+              <div class="status info show" id="deliveryStatus">
+                Formulário preparado para inserir dados na tabela clientes_delivery.
+              </div>
+            </form>
+          </section>
+
+          <section class="panel form-panel reveal" id="tab-mesa" role="tabpanel" aria-labelledby="btn-mesa">
+            <h3>Cadastro de cliente para pedidos nas mesas</h3>
+            <p>
+              Registra nome, telefone e número da mesa para atendimento presencial.
+            </p>
+
+            <form id="mesaForm" novalidate>
+              <div class="form-grid two">
+                <div class="field">
+                  <label for="mesaNome">Nome do cliente</label>
+                  <input id="mesaNome" name="nome" type="text" placeholder="Ex.: João Lima" required />
+                </div>
+                <div class="field">
+                  <label for="mesaTelefone">Telefone</label>
+                  <input id="mesaTelefone" name="telefone" type="tel" placeholder="(11) 98888-7777" required />
+                </div>
+                <div class="field">
+                  <label for="mesaNumero">Número da mesa</label>
+                  <input id="mesaNumero" name="numero_mesa" type="number" min="1" placeholder="12" required />
+                </div>
+              </div>
+
+              <button class="btn btn-primary" type="submit">Cadastrar cliente da mesa</button>
+              <div class="status info show" id="mesaStatus">
+                Formulário preparado para inserir dados na tabela clientes_mesa.
+              </div>
+            </form>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-box reveal">
+        <strong>Verde & Fogo</strong>
+        <small>
+          Agora o projeto inclui cardápio, montagem de pedidos e pagamento. Se quiser, no próximo passo eu posso transformar
+          isso em um sistema ainda mais completo com login administrativo, CRUD do cardápio no Supabase, painel de pedidos,
+          status em tempo real, QR Code para mesas e integração real com gateway de pagamento.
+        </small>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const SUPABASE_URL = "https://SEU-PROJETO.supabase.co";
+    const SUPABASE_ANON_KEY = "SUA_ANON_KEY";
+
+    const menuData = [
+      { id: "p1", categoria: "Prato principal", nome: "Filé ao molho da casa", descricao: "Filé grelhado com molho cremoso, legumes tostados e purê rústico.", preco: 46.90 },
+      { id: "p2", categoria: "Prato principal", nome: "Risoto de cogumelos", descricao: "Arroz arbóreo, mix de cogumelos frescos, parmesão e toque de ervas.", preco: 39.90 },
+      { id: "p3", categoria: "Prato principal", nome: "Frango crocante da fazenda", descricao: "Sobrecoxa empanada, arroz cremoso e salada de folhas verdes.", preco: 34.90 },
+      { id: "p4", categoria: "Prato principal", nome: "Massa verde artesanal", descricao: "Talharim ao pesto com tomate assado e lascas de queijo curado.", preco: 36.90 },
+      { id: "b1", categoria: "Bebida", nome: "Limonada da horta", descricao: "Limão fresco, hortelã e leve toque de açúcar mascavo.", preco: 9.90 },
+      { id: "b2", categoria: "Bebida", nome: "Suco tropical", descricao: "Abacaxi, maracujá e gengibre batidos na hora.", preco: 12.90 },
+      { id: "b3", categoria: "Bebida", nome: "Refrigerante lata", descricao: "Sabores tradicionais servidos gelados.", preco: 6.50 },
+      { id: "b4", categoria: "Bebida", nome: "Água com gás", descricao: "Garrafa individual para acompanhar qualquer refeição.", preco: 5.50 },
+      { id: "s1", categoria: "Sobremesa", nome: "Torta morna de chocolate", descricao: "Massa intensa de chocolate com calda e creme leve.", preco: 18.90 },
+      { id: "s2", categoria: "Sobremesa", nome: "Pudim da casa", descricao: "Receita clássica com calda dourada e textura cremosa.", preco: 13.90 },
+      { id: "s3", categoria: "Sobremesa", nome: "Cheesecake de frutas vermelhas", descricao: "Base crocante, creme delicado e cobertura artesanal.", preco: 16.90 },
+      { id: "s4", categoria: "Sobremesa", nome: "Sorvete artesanal", descricao: "Duas bolas com sabores do dia e crocante de castanhas.", preco: 14.90 }
+    ];
+
+    const orderState = {
+      type: "delivery",
+      paymentMethod: "pix",
+      items: {}
+    };
+
+    const menuPicker = document.getElementById("menuPicker");
+    const summaryList = document.getElementById("summaryList");
+    const subtotalValue = document.getElementById("subtotalValue");
+    const deliveryFeeValue = document.getElementById("deliveryFeeValue");
+    const totalValue = document.getElementById("totalValue");
+    const checkoutItemsCount = document.getElementById("checkoutItemsCount");
+    const checkoutPaymentMethod = document.getElementById("checkoutPaymentMethod");
+    const checkoutTotal = document.getElementById("checkoutTotal");
+    const orderStatus = document.getElementById("orderStatus");
+    const finishStatus = document.getElementById("finishStatus");
+
+    function formatBRL(value){
+      return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    function normalizePhone(value) {
+      return value.replace(/\D/g, "");
+    }
+
+    function isSupabaseConfigured() {
+      return (
+        SUPABASE_URL &&
+        SUPABASE_ANON_KEY &&
+        !SUPABASE_URL.includes("SEU-PROJETO") &&
+        !SUPABASE_ANON_KEY.includes("SUA_ANON_KEY")
+      );
+    }
+
+    async function supabaseRequest(path, method = "GET", body = null, extraHeaders = {}) {
+      const headers = {
+        "apikey": SUPABASE_ANON_KEY,
+        "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+        "Content-Type": "application/json",
+        ...extraHeaders
+      };
+
+      const response = await fetch(`${SUPABASE_URL}${path}`, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : null
+      });
+
+      const contentType = response.headers.get("content-type") || "";
+      const data = contentType.includes("application/json")
+        ? await response.json()
+        : await response.text();
+
+      if (!response.ok) {
+        const message = data?.msg || data?.message || data?.error_description || data?.error || "Erro ao comunicar com o Supabase.";
+        throw new Error(message);
+      }
+
+      return data;
+    }
+
+    function setStatus(el, type, message) {
+      el.className = `status ${type} show`;
+      el.textContent = message;
+    }
+
+    function renderMenuPicker(){
+      menuPicker.innerHTML = menuData.map(item => {
+        const qty = orderState.items[item.id]?.quantidade || 0;
+        return `
+          <article class="pick-item">
+            <div class="pick-meta">
+              <strong>${item.nome}</strong>
+              <span>${item.categoria} • ${item.descricao}</span>
+            </div>
+            <div class="price">${formatBRL(item.preco)}</div>
+            <div class="pick-controls">
+              <div class="qty-box" aria-label="Quantidade de ${item.nome}">
+                <button class="qty-btn" type="button" data-action="minus" data-id="${item.id}" aria-label="Diminuir quantidade">−</button>
+                <span class="qty-value">${qty}</span>
+                <button class="qty-btn" type="button" data-action="plus" data-id="${item.id}" aria-label="Aumentar quantidade">+</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      menuPicker.querySelectorAll(".qty-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.id;
+          const action = btn.dataset.action;
+          updateItemQty(id, action === "plus" ? 1 : -1);
+        });
+      });
+    }
+
+    function updateItemQty(id, diff){
+      const current = orderState.items[id]?.quantidade || 0;
+      const next = Math.max(0, current + diff);
+
+      if(next === 0){
+        delete orderState.items[id];
+      } else {
+        const item = menuData.find(x => x.id === id);
+        orderState.items[id] = {
+          id: item.id,
+          nome: item.nome,
+          categoria: item.categoria,
+          preco: item.preco,
+          quantidade: next
+        };
+      }
+
+      renderMenuPicker();
+      renderSummary();
+    }
+
+    function getDeliveryFee(){
+      return orderState.type === "delivery" ? 8.00 : 0;
+    }
+
+    function getSubtotal(){
+      return Object.values(orderState.items).reduce((sum, item) => sum + (item.preco * item.quantidade), 0);
+    }
+
+    function getTotal(){
+      return getSubtotal() + getDeliveryFee();
+    }
+
+    function getItemsCount(){
+      return Object.values(orderState.items).reduce((sum, item) => sum + item.quantidade, 0);
+    }
+
+    function renderSummary(){
+      const items = Object.values(orderState.items);
+      const subtotal = getSubtotal();
+      const fee = getDeliveryFee();
+      const total = getTotal();
+
+      if(!items.length){
+        summaryList.innerHTML = `<div class="summary-empty">Nenhum item adicionado ainda. Escolha produtos para montar o pedido.</div>`;
+      } else {
+        summaryList.innerHTML = items.map(item => `
+          <div class="summary-item">
+            <div>
+              <strong>${item.nome} × ${item.quantidade}</strong>
+              <span>${item.categoria} • ${formatBRL(item.preco)} cada</span>
+            </div>
+            <div class="summary-price">${formatBRL(item.preco * item.quantidade)}</div>
+          </div>
+        `).join("");
+      }
+
+      subtotalValue.textContent = formatBRL(subtotal);
+      deliveryFeeValue.textContent = formatBRL(fee);
+      totalValue.textContent = formatBRL(total);
+      checkoutItemsCount.textContent = `${getItemsCount()} item(s)`;
+      checkoutPaymentMethod.textContent = formatPaymentLabel(orderState.paymentMethod);
+      checkoutTotal.textContent = formatBRL(total);
+
+      if(items.length){
+        setStatus(orderStatus, "success", `Pedido em montagem com ${getItemsCount()} item(s). Total atual: ${formatBRL(total)}.`);
+      } else {
+        setStatus(orderStatus, "info", "Monte o pedido e depois finalize no bloco de pagamento abaixo.");
+      }
+    }
+
+    function formatPaymentLabel(method){
+      if(method === "pix") return "PIX";
+      if(method === "cartao") return "Cartão";
+      if(method === "dinheiro") return "Dinheiro";
+      return method;
+    }
+
+    function getOrderPayload(){
+      const clienteNome = document.getElementById("orderClienteNome").value.trim();
+      const telefone = normalizePhone(document.getElementById("orderTelefone").value);
+      const numeroMesa = document.getElementById("orderMesaNumero").value ? Number(document.getElementById("orderMesaNumero").value) : null;
+      const observacoes = document.getElementById("orderObs").value.trim();
+
+      const endereco = orderState.type === "delivery" ? {
+        cep: document.getElementById("orderCep").value.trim(),
+        rua: document.getElementById("orderRua").value.trim(),
+        numero: document.getElementById("orderNumero").value.trim(),
+        bairro: document.getElementById("orderBairro").value.trim(),
+        cidade: document.getElementById("orderCidade").value.trim(),
+        uf: document.getElementById("orderUf").value.trim().toUpperCase()
+      } : null;
+
+      const trocoInput = document.getElementById("cashChange").value;
+      const trocoPara = orderState.paymentMethod === "dinheiro" && trocoInput ? Number(trocoInput) : null;
+
+      return {
+        tipo: orderState.type,
+        cliente_nome: clienteNome,
+        telefone,
+        numero_mesa: orderState.type === "mesa" ? numeroMesa : null,
+        endereco,
+        observacoes,
+        subtotal: Number(getSubtotal().toFixed(2)),
+        taxa_entrega: Number(getDeliveryFee().toFixed(2)),
+        total: Number(getTotal().toFixed(2)),
+        metodo_pagamento: orderState.paymentMethod,
+        status_pagamento: document.getElementById("paymentStatus").value,
+        troco_para: trocoPara
+      };
+    }
+
+    function validateOrderBeforeFinish(){
+      const items = Object.values(orderState.items);
+      const payload = getOrderPayload();
+
+      if(!items.length){
+        throw new Error("Adicione pelo menos um item ao pedido.");
+      }
+
+      if(!payload.cliente_nome){
+        throw new Error("Informe o nome do cliente.");
+      }
+
+      if(!payload.telefone){
+        throw new Error("Informe o telefone ou celular do cliente.");
+      }
+
+      if(payload.tipo === "mesa" && !payload.numero_mesa){
+        throw new Error("Informe o número da mesa.");
+      }
+
+      if(payload.tipo === "delivery"){
+        const e = payload.endereco || {};
+        if(!e.cep || !e.rua || !e.numero || !e.bairro || !e.cidade || !e.uf){
+          throw new Error("Preencha o endereço completo para delivery.");
+        }
+      }
+
+      if(payload.metodo_pagamento === "dinheiro" && payload.troco_para !== null && payload.troco_para < payload.total){
+        throw new Error("O valor do troco deve ser maior ou igual ao total do pedido.");
+      }
+
+      return payload;
+    }
+
+    function clearOrder(){
+      orderState.items = {};
+      orderState.type = "delivery";
+      orderState.paymentMethod = "pix";
+
+      document.querySelectorAll("[data-order-type]").forEach(btn => btn.classList.remove("active"));
+      document.querySelector('[data-order-type="delivery"]').classList.add("active");
+
+      document.querySelectorAll("[data-payment]").forEach(btn => btn.classList.remove("active"));
+      document.querySelector('[data-payment="pix"]').classList.add("active");
+
+      document.getElementById("deliveryFields").style.display = "";
+      document.getElementById("mesaNumeroWrap").style.display = "none";
+      document.getElementById("cashChangeWrap").style.display = "none";
+
+      document.getElementById("orderClienteNome").value = "";
+      document.getElementById("orderTelefone").value = "";
+      document.getElementById("orderMesaNumero").value = "";
+      document.getElementById("orderCep").value = "";
+      document.getElementById("orderRua").value = "";
+      document.getElementById("orderNumero").value = "";
+      document.getElementById("orderBairro").value = "";
+      document.getElementById("orderCidade").value = "";
+      document.getElementById("orderUf").value = "";
+      document.getElementById("orderObs").value = "";
+      document.getElementById("cashChange").value = "";
+      document.getElementById("paymentStatus").value = "pendente";
+
+      renderMenuPicker();
+      renderSummary();
+      setStatus(finishStatus, "info", "O pedido ainda não foi concluído. Adicione itens e selecione o pagamento.");
+    }
+
+    renderMenuPicker();
+    renderSummary();
+
+    document.getElementById("clearOrderBtn").addEventListener("click", clearOrder);
+
+    document.querySelectorAll("[data-order-type]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-order-type]").forEach(x => x.classList.remove("active"));
+        btn.classList.add("active");
+        orderState.type = btn.dataset.orderType;
+
+        const isDelivery = orderState.type === "delivery";
+        document.getElementById("deliveryFields").style.display = isDelivery ? "" : "none";
+        document.getElementById("mesaNumeroWrap").style.display = isDelivery ? "none" : "";
+
+        renderSummary();
+      });
+    });
+
+    document.querySelectorAll("[data-payment]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-payment]").forEach(x => x.classList.remove("active"));
+        btn.classList.add("active");
+        orderState.paymentMethod = btn.dataset.payment;
+        document.getElementById("cashChangeWrap").style.display = orderState.paymentMethod === "dinheiro" ? "" : "none";
+        renderSummary();
+      });
+    });
+
+    document.getElementById("simulateBtn").addEventListener("click", () => {
+      try{
+        const payload = validateOrderBeforeFinish();
+        setStatus(
+          finishStatus,
+          "success",
+          `Simulação concluída: pedido ${payload.tipo} com total de ${formatBRL(payload.total)} e pagamento via ${formatPaymentLabel(payload.metodo_pagamento)}.`
+        );
+      } catch(error){
+        setStatus(finishStatus, "error", error.message);
+      }
+    });
+
+    document.getElementById("finishOrderBtn").addEventListener("click", async () => {
+      try{
+        const pedidoPayload = validateOrderBeforeFinish();
+        const itens = Object.values(orderState.items).map(item => ({
+          nome_item: item.nome,
+          categoria: item.categoria,
+          preco_unitario: Number(item.preco.toFixed(2)),
+          quantidade: item.quantidade,
+          subtotal_item: Number((item.preco * item.quantidade).toFixed(2))
+        }));
+
+        if(!isSupabaseConfigured()){
+          setStatus(
+            finishStatus,
+            "warn",
+            `Supabase não configurado. O pedido está pronto para ser salvo com ${itens.length} item(ns), total ${formatBRL(pedidoPayload.total)} e pagamento ${formatPaymentLabel(pedidoPayload.metodo_pagamento)}.`
+          );
+          return;
+        }
+
+        setStatus(finishStatus, "info", "Salvando pedido no Supabase...");
+
+        const pedidoResponse = await supabaseRequest(
+          "/rest/v1/pedidos",
+          "POST",
+          pedidoPayload,
+          { "Prefer": "return=representation" }
+        );
+
+        const createdPedido = Array.isArray(pedidoResponse) ? pedidoResponse[0] : pedidoResponse;
+        const pedidoId = createdPedido?.id;
+
+        if(!pedidoId){
+          throw new Error("Pedido criado, mas não foi possível obter o ID.");
+        }
+
+        const itensPayload = itens.map(item => ({
+          ...item,
+          pedido_id: pedidoId
+        }));
+
+        await supabaseRequest(
+          "/rest/v1/pedido_itens",
+          "POST",
+          itensPayload,
+          { "Prefer": "return=representation" }
+        );
+
+        setStatus(
+          finishStatus,
+          "success",
+          `Pedido salvo com sucesso. ID do pedido: ${pedidoId}. Total: ${formatBRL(pedidoPayload.total)}.`
+        );
+      } catch(error){
+        setStatus(finishStatus, "error", error.message || "Erro ao concluir o pedido.");
+      }
+    });
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: .14 });
+
+    document.querySelectorAll(".reveal").forEach(el => observer.observe(el));
+
+    const tabButtons = document.querySelectorAll(".tab-btn");
+    const panels = document.querySelectorAll(".form-panel");
+
+    tabButtons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+
+        tabButtons.forEach(b => {
+          b.classList.remove("active");
+          b.setAttribute("aria-selected", "false");
+        });
+
+        panels.forEach(p => p.classList.remove("active"));
+
+        btn.classList.add("active");
+        btn.setAttribute("aria-selected", "true");
+        document.getElementById(`tab-${target}`).classList.add("active");
+      });
+    });
+
+    document.getElementById("adminForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const status = document.getElementById("adminStatus");
+      const nome = document.getElementById("adminNome").value.trim();
+      const email = document.getElementById("adminEmail").value.trim().toLowerCase();
+      const senha = document.getElementById("adminSenha").value;
+      const senha2 = document.getElementById("adminSenha2").value;
+
+      if (!nome || !email || !senha || !senha2) {
+        setStatus(status, "error", "Preencha todos os campos do administrador.");
+        return;
+      }
+
+      if (senha.length < 6) {
+        setStatus(status, "error", "A senha deve ter pelo menos 6 caracteres.");
+        return;
+      }
+
+      if (senha !== senha2) {
+        setStatus(status, "error", "As senhas não coincidem.");
+        return;
+      }
+
+      if (!isSupabaseConfigured()) {
+        setStatus(
+          status,
+          "info",
+          "Supabase não configurado. Preencha SUPABASE_URL e SUPABASE_ANON_KEY no script para criar o administrador no Auth e na tabela admins."
+        );
+        return;
+      }
+
+      try {
+        setStatus(status, "info", "Criando administrador...");
+
+        const authData = await supabaseRequest("/auth/v1/signup", "POST", {
+          email,
+          password: senha
+        });
+
+        const userId = authData?.user?.id || authData?.session?.user?.id;
+
+        if (!userId) {
+          throw new Error("Usuário criado, mas não foi possível obter o ID do administrador.");
+        }
+
+        await supabaseRequest("/rest/v1/admins", "POST", {
+          id: userId,
+          nome,
+          email
+        });
+
+        setStatus(status, "success", "Administrador cadastrado com sucesso no Supabase Auth e na tabela admins.");
+        e.target.reset();
+      } catch (error) {
+        setStatus(status, "error", error.message || "Erro ao cadastrar administrador.");
+      }
+    });
+
+    document.getElementById("deliveryForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const status = document.getElementById("deliveryStatus");
+
+      const payload = {
+        nome: document.getElementById("deliveryNome").value.trim(),
+        celular: normalizePhone(document.getElementById("deliveryCelular").value),
+        cep: document.getElementById("deliveryCep").value.trim(),
+        rua: document.getElementById("deliveryRua").value.trim(),
+        numero: document.getElementById("deliveryNumero").value.trim(),
+        bairro: document.getElementById("deliveryBairro").value.trim(),
+        cidade: document.getElementById("deliveryCidade").value.trim(),
+        uf: document.getElementById("deliveryUf").value.trim().toUpperCase(),
+        complemento: document.getElementById("deliveryComplemento").value.trim(),
+        referencia: document.getElementById("deliveryReferencia").value.trim()
+      };
+
+      if (!payload.nome || !payload.celular || !payload.cep || !payload.rua || !payload.numero || !payload.bairro || !payload.cidade || !payload.uf) {
+        setStatus(status, "error", "Preencha todos os campos obrigatórios do cliente delivery.");
+        return;
+      }
+
+      if (!isSupabaseConfigured()) {
+        setStatus(
+          status,
+          "info",
+          "Supabase não configurado. Preencha as credenciais no script para gravar na tabela clientes_delivery."
+        );
+        return;
+      }
+
+      try {
+        setStatus(status, "info", "Salvando cliente delivery...");
+
+        await fetch(`${SUPABASE_URL}/rest/v1/clientes_delivery`, {
+          method: "POST",
+          headers: {
+            "apikey": SUPABASE_ANON_KEY,
+            "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+            "Content-Type": "application/json",
+            "Prefer": "return=representation"
+          },
+          body: JSON.stringify(payload)
+        }).then(async res => {
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(data?.message || data?.error || "Erro ao inserir cliente delivery.");
+          }
+          return data;
+        });
+
+        setStatus(status, "success", "Cliente delivery cadastrado com sucesso.");
+        e.target.reset();
+      } catch (error) {
+        setStatus(status, "error", error.message || "Erro ao cadastrar cliente delivery.");
+      }
+    });
+
+    document.getElementById("mesaForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const status = document.getElementById("mesaStatus");
+
+      const payload = {
+        nome: document.getElementById("mesaNome").value.trim(),
+        telefone: normalizePhone(document.getElementById("mesaTelefone").value),
+        numero_mesa: Number(document.getElementById("mesaNumero").value)
+      };
+
+      if (!payload.nome || !payload.telefone || !payload.numero_mesa) {
+        setStatus(status, "error", "Preencha todos os campos obrigatórios do cliente da mesa.");
+        return;
+      }
+
+      if (!isSupabaseConfigured()) {
+        setStatus(
+          status,
+          "info",
+          "Supabase não configurado. Preencha as credenciais no script para gravar na tabela clientes_mesa."
+        );
+        return;
+      }
+
+      try {
+        setStatus(status, "info", "Salvando cliente da mesa...");
+
+        await fetch(`${SUPABASE_URL}/rest/v1/clientes_mesa`, {
+          method: "POST",
+          headers: {
+            "apikey": SUPABASE_ANON_KEY,
+            "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+            "Content-Type": "application/json",
+            "Prefer": "return=representation"
+          },
+          body: JSON.stringify(payload)
+        }).then(async res => {
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(data?.message || data?.error || "Erro ao inserir cliente da mesa.");
+          }
+          return data;
+        });
+
+        setStatus(status, "success", "Cliente da mesa cadastrado com sucesso.");
+        e.target.reset();
+      } catch (error) {
+        setStatus(status, "error", error.message || "Erro ao cadastrar cliente da mesa.");
+      }
+    });
+  </script>
+</body>
+</html>
