@@ -1899,8 +1899,8 @@ create table if not exists public.pedido_itens (
       return (
         SUPABASE_URL &&
         SUPABASE_ANON_KEY &&
-        !SUPABASE_URL.includes("SEU-PROJETO") &&
-        !SUPABASE_ANON_KEY.includes("SUA_ANON_KEY")
+        !SUPABASE_URL.includes("NEXT_PUBLIC_SUPABASE_URL=https://yzirlrgoptmdwvjflytn.supabase.co") &&
+        !SUPABASE_ANON_KEY.includes("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_tFqqIvxgji3vUv-honPXkA_GxVAOWvd")
       );
     }
 
